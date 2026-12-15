@@ -78,3 +78,53 @@ if __name__ == '__main__':
         print(lab, '|', f(sim(**({'p': P} | kw))))
     print('\n## 7년·3년 안 흑자 기본료 문턱(매달 3곳 / 2곳, 컨설팅·맞춤 포함 / 제외)')
     for N in (3, 2): print(N, need(84, N=N, p=P), need(36, N=N, p=P), '| 제외', need(84, N=N, p=P, attach=0, cd=0, seat=0), need(36, N=N, p=P, attach=0, cd=0, seat=0))
+
+# ==== 라운드 6b: 레드팀 13차·BM 23장 반영 + 사람에 묶이는 일(컨설턴트 계단) + 공용형 전환 기준 (2026-12-16) ====
+# 바뀐 기본값: 영업 1곳 350(전담 영업 약 1명, 레드팀), 초과 사용자 0(BM: 제조·건설 사무직 50명 미만 다수), 정착 컨설팅 부착 10%(레드팀),
+# 도입·컨설팅·맞춤 개발은 '전환 컨설턴트' 팀이 한다: 1명 월 550, 실가동 15일. 필요 일수 = 도입 3일/곳 + 컨설팅 34일/건 + 맞춤 2일/곳·년.
+# 최소 1.5명(레드팀), 이후 필요 일수에 맞춰 0.5명 단위로 늘림(채용은 수요보다 먼저: 다음 달 수요 기준).
+C_COST, C_DAYS = 550, 15
+D_ONB, D_CONS = 3, 34
+def sim2(N=3, price=BASE, seat=0, v=None, ch=M.CH, ch1=M.CH1, sales=350, attach=.10, cd=CUSTOM_D, fixed_add=0,
+         prep=0, once=2500, months=180, cmin=1.5, users_tier=None, exit_=EXIT, onb_infra=19):
+    v = var(price=price, seat=seat) if v is None else v
+    F0 = FIXED + fixed_add
+    cum = -(once + (F0 + EXT) * prep); low = cum; co = []; last = 0; op = 0; n = 0; cons = cmin
+    for m in range(1, months + 1):
+        lost = sum(c * (ch1 if g < 12 else ch) for g, c in co)
+        co = [(g + 1, c * (1 - (ch1 if g < 12 else ch))) for g, c in co] + [(0, N)]
+        n = sum(c for _, c in co); _, F = stage_of(n); F += F0
+        days = N * D_ONB + N * attach * D_CONS / 3 * 3 / 3 + n * cd / 12   # 컨설팅 34일은 3개월에 나눠 들어가므로 월 평균은 신규 × 부착 × 34 / 3 × 3개월 겹침 = N×attach×34/3... 정상상태 근사
+        days = N * D_ONB + N * attach * D_CONS + n * cd / 12              # 정상상태 월 필요 일수(겹침 반영 근사)
+        cons = max(cmin, math.ceil(days / C_DAYS * 2) / 2)
+        rev = n * (price + seat) + N * attach * CONSULT_P + n * cd * DAY_P / 12
+        op = rev - n * v - lost * exit_ - F - cons * C_COST - N * (sales + onb_infra)
+        cum += op; low = min(low, cum)
+        if op < 0: last = m
+    be = last + 1 + prep if last < months else None
+    return dict(be=be, low=round(-low / 1e4, 1), n=round(n), op=round(op), cons=cons)
+f2 = lambda r: f"{ym(r['be']) if r['be'] else '15년 안에 없음'} / {r['low']}억 / {r['n']}곳·{r['op']:,} / 컨설턴트 {r['cons']}명"
+STRESS2 = dict(ch=.03, v=var(ai=30, ops=38, seat=0))
+if __name__ == '__main__':
+    print('\n\n######## 라운드 6b(레드팀 13차·BM 23장 반영) ########')
+    print('기본 |', f2(sim2()), '| 스트레스 |', f2(sim2(**STRESS2)), '| 보수(2곳 + 스트레스 + 컨설팅·맞춤 0) |', f2(sim2(N=2, attach=0, cd=0, **STRESS2)))
+    for N in (1, 1.5, 2, 2.5, 3, 4):
+        print(f'매달 {N}곳 |', f2(sim2(N=N)), '| 보수 묶음', f2(sim2(N=N, attach=0, cd=0, **STRESS2)))
+    print('\n민감도(6b 기본)')
+    for lab, kw in (('부착 0%', dict(attach=0)), ('부착 30%', dict(attach=.3)), ('맞춤 0', dict(cd=0)), ('영업 150', dict(sales=150)),
+                    ('출시 준비 3개월', dict(prep=3)), ('공식 앱 추격 개발 +1명', dict(fixed_add=775)), ('UIX −0.5명·MSP 겹침 제거', dict(fixed_add=-258 - 150)),
+                    ('초과 사용자 +10', dict(seat=10)), ('AI 30', dict(v=var(ai=30, seat=0))), ('첫해 해지 5%', dict(ch1=.05)),
+                    ('기본료 150(할인)', dict(price=150)), ('기본료 280(정가)', dict(price=280))):
+        print(lab, '|', f2(sim2(**kw)))
+    # 소형 요금(BM 제안): 20명 120만, 서버 축소(Lightsail 낮음 6.5), AI 포함분 비례 12만 → 원가 8
+    vs = var(price=120, seat=0, ai=8, infra=6.5)
+    print('\n소형 요금 20명 120만(변동', round(vs, 1), ') |', f2(sim2(price=120, v=vs)), '| 매달 2곳', f2(sim2(N=2, price=120, v=vs)))
+    for mix in (.3, .5):
+        p_ = (1 - mix) * 200 + mix * 120; v_ = (1 - mix) * var(seat=0) + mix * vs
+        print(f'소형 비중 {mix:.0%}(평균 {p_:.0f}만), 매달 3곳 |', f2(sim2(price=p_, v=v_)), '| 매달 4곳', f2(sim2(N=4, price=p_, v=v_)))
+    # 공용형 전환 기준: 고객별 서버(인프라 11.8 + 운영 29.1) 대 공용(인프라 약 2 + 운영 약 8 [가정, 기술운영팀 확인 필요]) → 1곳 월 약 31 절감.
+    # 전환 일회: 다회사 데이터 분리·격리 시험·이관 = 기술운영 항목(테넌트 분리 2.0 + 인증·권한 1.25 + 이관 1.75 + 보안 0.75)×1.15 ≈ 6.6명·월 × 775 + 모의해킹 700
+    once_mt = 6.6 * 775 + 700; save = 11.8 + 29.1 - 10
+    print(f'\n공용형 전환: 일회 {once_mt:,.0f}만, 1곳 월 절감 {save:.1f}만 → 12개월 안 회수에 필요한 고객 {once_mt / save / 12:.0f}곳, 24개월 {once_mt / save / 24:.0f}곳')
+    for k in (30, 50, 80, 120):
+        print(f'  고객 {k}곳: 고객별 서버 운영 인력 약 {k * 29.1 / 775:.1f}명(운영 29.1만 ÷ 엔지니어 775만), 공용이면 약 {k * 8 / 775:.1f}명')
