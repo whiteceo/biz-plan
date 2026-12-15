@@ -14,10 +14,10 @@ BASE = 200          # 12개월 특가(사이트)
 SEAT = 10           # 초과 사용자 매출 [가정]: 50~99인 비중 39%(전국) × 평균 20명 초과 × 사용률 70% × 2만 ≈ 11
 AI = 20             # 고객 1곳 AI 원가 [가정]: 포함분 30만 원 중 평균 사용 2/3. 초과분은 +15%로 받으므로 순원가 상한 30
 INFRA = 11.8  # 기술운영팀 hangari-infra-ops.md 6장(4GB 3대·객체 저장·스냅샷 7일, 범위 6.5~41.2). 옛 값 20:          # 고객별 AWS Lightsail(white님 2026-12-16): 서울 번들 4GB $23.5·8GB $43.2/월(AWS Price List API 2026-12-16), 앱·AI 2 + 파일 1 + 블록 저장·스냅샷 → 약 11~27만, 기본 20 [가정, 기술운영팀 산정으로 교체 예정]
-OPS = 14.5 + 1.0    # 기술운영팀: 일괄 배포 자동화 있음 월 3시간 + 도구(9.7~19.4). 자동화 없음 38.7 + 1.0
+OPS = 27.6 + 1.0 + 0.5   # 기술운영팀 초안 2(레드팀 12차): 자동화 + 커스텀 고객 30% + 도구 + 문자·도메인. 커스텀 50%면 약 38. 옛 값 14.5+1
 OPS_MANUAL = 38.7 + 1.0
 EXIT, EXIT_MANUAL = 28, 56   # 해지 일회(반출·파기), 기술운영팀
-FIXED = 500 + M.MGMT   # 기술운영팀 고정(운영·보안 0.5명 + 도구 + 외부 점검) + 관리 묶음 660(기준 v3)
+FIXED = 600 + M.MGMT   # 기술운영팀 초안 2: 당직 수당 100 추가   # 기술운영팀 고정(운영·보안 0.5명 + 도구 + 외부 점검) + 관리 묶음 660(기준 v3)
 SUPPORT = 12        # 고객 지원(검토 문서 3장, 기준 v3)
 ONB = 19 + 100      # 개설 19(자동화, 수작업 74, 기술운영팀) + 도입(조직도·권한·관리자 설정) 100(기준 v3)
 ONB_MANUAL = 74 + 100
@@ -56,7 +56,7 @@ def need(target, **kw):
         r = sim(price=pr, v=None, **kw)
         if r['be'] and r['be'] <= target: return pr
 
-STRESS = dict(ch=.03, v=var(ai=30, ops=19.4 + 1))
+STRESS = dict(ch=.03, v=var(ai=30, ops=38))   # 커스텀 고객 50%
 MANUAL = dict(v=var(ops=OPS_MANUAL), onb=ONB_MANUAL, exit_=EXIT_MANUAL)
 if __name__ == '__main__':
     print('고객 1곳 월: 매출', BASE + SEAT, '+ 맞춤', round(CUSTOM_D * DAY_P / 12, 1), '변동비', round(var(), 1), '공헌', round(BASE + SEAT - var() + cust(), 1),
@@ -64,15 +64,15 @@ if __name__ == '__main__':
     P = plan()
     print('\n## 개발 완료(white님 확인) | 기본 | 스트레스(이후 해지 3%, AI 30, 운영 1일) | 보수(+매달 2곳)')
     print('항아리(H) |', f(sim(p=P)), '|', f(sim(p=P, **STRESS)), '|', f(sim(p=P, N=2, **STRESS)))
-    print('운영 도구 없음 → 출시 전 4개월 개발(5~9명·월) |', f(sim(p=plan(4))), '|', f(sim(p=plan(4), **STRESS)), '|', f(sim(p=plan(4), N=2, **STRESS)))
-    print('운영 도구 없이 출시(수작업 운영) |', f(sim(p=P, **MANUAL)), '|', f(sim(p=P, ch=.03, v=var(ai=30, ops=48.4 + 1), onb=ONB_MANUAL, exit_=EXIT_MANUAL)))
+    print('운영 도구 없음 → 출시 전 6개월 개발(4~7개월, 6.5~12명·월) |', f(sim(p=plan(6))), '|', f(sim(p=plan(6), **STRESS)), '|', f(sim(p=plan(6), N=2, **STRESS)))
+    print('운영 도구 없이 출시(수작업 운영) |', f(sim(p=P, **MANUAL)), '|', f(sim(p=P, ch=.03, v=var(ai=30, ops=48.4 + 1.5), onb=ONB_MANUAL, exit_=EXIT_MANUAL)))
     print('\n## 매달 신규')
     for N in (1, 1.5, 2, 2.5, 3, 4): print(N, '|', f(sim(N=N, p=P)), '| 스트레스', f(sim(N=N, p=P, **STRESS)))
     print('\n## 민감도(기본)')
     for lab, kw in (('정가 280', dict(price=280)), ('컨설팅 부착 0%', dict(attach=0)), ('컨설팅 부착 60%', dict(attach=.6)),
                     ('맞춤 개발 0일', dict(cd=0)), ('맞춤 개발 6일', dict(cd=6)),
                     ('초과 사용자 매출 0', dict(seat=0)), ('AI 원가 30', dict(v=var(ai=30))), ('Lightsail 41.2', dict(v=var(infra=41.2))),
-                    ('운영 높음 19.4', dict(v=var(ops=20.4))), ('영업 200', dict(sales=200)), ('첫해 해지 5%', dict(ch1=.05)),
+                    ('버전 갈라진 고객 운영 71', dict(v=var(ops=71))), ('영업 200', dict(sales=200)), ('첫해 해지 5%', dict(ch1=.05)),
                     ('플랫폼 고정 높음', dict(p=plan(case='높음'))), ('컨설팅 0% + 맞춤 0 + 사용자 0', dict(attach=0, cd=0, seat=0)),
                     ('위 + 매달 2곳', dict(attach=0, cd=0, seat=0, N=2))):
         print(lab, '|', f(sim(**({'p': P} | kw))))
