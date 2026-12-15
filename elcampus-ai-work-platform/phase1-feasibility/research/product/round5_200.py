@@ -20,7 +20,7 @@ SALES = 200                 # 별도 영업: 기준 150보다 높임(대표 결�
 CH1, CH = M.CH1, M.CH
 
 def sim(N=3, price=PRICE, vplat=V_PLAT, mgr=MGR_COST, cap=MGR_CAP, onb=ONB, sales=SALES, ch=CH, ch1=CH1,
-        months=180, plan=None, travel=TRAVEL, min_mgr=1):
+        months=180, plan=None, travel=TRAVEL, min_mgr=1, safe_per=None):
     plan = plan or M.plan_G('기본', True)
     dm = DEV_MONTHS + plan['add_dev']
     cum = -(CAPEX_BASE + plan['add_once'] + (plan['add_fixed'] + EXT) * plan['add_dev']); low = cum
@@ -29,6 +29,7 @@ def sim(N=3, price=PRICE, vplat=V_PLAT, mgr=MGR_COST, cap=MGR_CAP, onb=ONB, sale
         co = [(g + 1, c * (1 - (ch1 if g < 12 else ch))) for g, c in co] + [(0, N)]
         n = sum(c for _, c in co); _, F = stage_of(n); F += plan['add_fixed']
         k = max(min_mgr, math.ceil(n / cap - 1e-9)); F += k * mgr + (200 if k >= LEAD_AT else 0)
+        if safe_per: F += 300 * (max(1, math.ceil(n / safe_per - 1e-9)) - 1)   # 안전 전문가 증원(첫 1명은 T2 고정비 안)
         v = vplat + travel + price * M.BAD
         op = n * (price - v) - F - N * (onb + sales); cum += op; low = min(low, cum)
         if op < 0: last = m
@@ -70,6 +71,7 @@ if __name__ == '__main__':
 # 고객 명의 AI 좌석·고객이 쓰는 협업 도구 그대로(사내 uixlab은 다회사 구조·보안이 없어 외부 고객에 못 씀) + 매니저. 플랫폼 개발·T2 고정비 없음.
 # 고정: 관리 묶음 660 + 사업 PM 0.5명 305 + 도구·자료 100 [가정]. 변동: 매니저·출장·대손 + 템플릿·커넥터 도구 10 [자리표시자].
 def service_only(N=3, price=PRICE, cap=MGR_CAP, ch=CH, ch1=CH1, months=60):
+    # 한계(레드팀 11차): 고정비가 규모에 따라 늘지 않게 잡혀 있다. 15년으로 돌리면 낙관 쪽이다.
     cum = 0; low = 0; co = []; last = 0
     for m in range(1, months + 1):
         co = [(g + 1, c * (1 - (ch1 if g < 12 else ch))) for g, c in co] + [(0, N)]
@@ -83,3 +85,19 @@ if __name__ == '__main__':
     for N in (1, 2, 3):
         r = service_only(N); print(f"{N}곳/월 | 지속 월 흑자 {ym(r['be']) if r['be'] else '5년 안에 없음'} / 최대 적자 {r['low']}억 / 5년 뒤 {r['n']}곳·{r['op']:,}")
     for p in (100, 150): r = service_only(3, price=p); print(f"가격 {p}, 3곳 | {ym(r['be']) if r['be'] else '없음'} / {r['low']}억")
+
+# ---- 레드팀 11차 반영(2026-12-16): 현실 묶음 ----
+REAL = dict(cap=7, N=2.5, safe_per=40)
+if __name__ == '__main__':
+    print('\n## 레드팀 11차 반영')
+    for lab, kw in (('매니저 7곳(새 기본)', dict(cap=7)), ('매니저 7곳 + 안전 전문가 40곳마다 증원', dict(cap=7, safe_per=40)),
+                    ('매니저 10곳 + 안전 증원', dict(safe_per=40)), ('매니저 7곳 + 매달 2.5곳', dict(cap=7, N=2.5)),
+                    ('현실 묶음: 7곳 + 2.5곳 + 안전 증원', REAL), ('현실 묶음 + 매달 3곳', dict(REAL, N=3)), ('매니저 5곳', dict(cap=5))):
+        print(lab, '|', f(sim(**kw)))
+        if lab.startswith('매니저 7곳 + 안전'):
+            for sn, k2 in (('스트레스', dict(ch=.03, vplat=37)), ('보수', dict(N=2, ch=.03, vplat=37))): print('  ', sn, '|', f(sim(cap=7, safe_per=40, **k2)))
+    print('가격 문턱(매니저 7곳 + 안전 증원, 7년):', {N: need_price(84, N=N, cap=7, safe_per=40) for N in (3, 2.5, 2)})
+    print('\n## 사람 서비스 선행안(P200-S) 15년')
+    for cap in (5, 6, 7, 10):
+        for N in (2, 2.5, 3):
+            r = service_only(N, cap=cap, months=180); print(f"매니저 {cap}곳·매달 {N}곳 | {ym(r['be']) if r['be'] else '없음'} / {r['low']}억 / 15년 뒤 {r['n']}곳·{r['op']:,}")
