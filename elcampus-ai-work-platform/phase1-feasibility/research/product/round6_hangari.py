@@ -128,3 +128,35 @@ if __name__ == '__main__':
     print(f'\n공용형 전환: 일회 {once_mt:,.0f}만, 1곳 월 절감 {save:.1f}만 → 12개월 안 회수에 필요한 고객 {once_mt / save / 12:.0f}곳, 24개월 {once_mt / save / 24:.0f}곳')
     for k in (30, 50, 80, 120):
         print(f'  고객 {k}곳: 고객별 서버 운영 인력 약 {k * 29.1 / 775:.1f}명(운영 29.1만 ÷ 엔지니어 775만), 공용이면 약 {k * 8 / 775:.1f}명')
+
+# ==== 라운드 6c: 고객 유형 구성비 (white님 2026-12-16: 컨설팅은 필수가 아니다) ====
+# 유형 A 이용료만 / B 기본 교육 + 이용료 / C 정착 컨설팅 포함.
+# B 교육 = 사이트 교육 단품: 전 직원 회당 150(30명까지) × 2회 + 관리자 80 = 380 [가정: 50명 기준 조합], 강사·준비 3일.
+# 맞춤 개발 일수(연): A 0, B 1, C 2 [가정: white님 "커스텀은 교육·컨설팅에서 이어진다"].
+EDU_P, EDU_D = 380, 3
+CD_T = dict(A=0, B=1, C=2)
+def sim3(mix=(1, 0, 0), N=3, price=BASE, v=None, ch=M.CH, ch1=M.CH1, sales=350, cmin=1.5, months=180, once=2500):
+    a, b, c = mix
+    v = var(price=price, seat=0) if v is None else v
+    cd = a * CD_T['A'] + b * CD_T['B'] + c * CD_T['C']
+    cum = -once; low = cum; co = []; last = 0; op = 0; n = 0; cons = cmin
+    for m in range(1, months + 1):
+        lost = sum(k * (ch1 if g < 12 else ch) for g, k in co)
+        co = [(g + 1, k * (1 - (ch1 if g < 12 else ch))) for g, k in co] + [(0, N)]
+        n = sum(k for _, k in co); _, F = stage_of(n); F += FIXED
+        days = N * D_ONB + N * b * EDU_D + N * c * D_CONS + n * cd / 12
+        cons = max(cmin, math.ceil(days / C_DAYS * 2) / 2)
+        rev = n * price + N * b * EDU_P + N * c * CONSULT_P + n * cd * DAY_P / 12
+        op = rev - n * v - lost * EXIT - F - cons * C_COST - N * (sales + 19)
+        cum += op; low = min(low, cum)
+        if op < 0: last = m
+    be = last + 1 if last < months else None
+    return dict(be=be, low=round(-low / 1e4, 1), n=round(n), op=round(op), cons=cons)
+if __name__ == '__main__':
+    print('\n\n######## 라운드 6c: 고객 유형 구성비(A 이용료만 / B 교육+이용료 / C 컨설팅 포함) ########')
+    S = dict(ch=.03, v=var(ai=30, ops=38, seat=0))
+    for lab, mx in (('A 100%(이용료만)', (1, 0, 0)), ('A 50 / B 50 [기본선, 컨설팅 0]', (.5, .5, 0)), ('B 100%', (0, 1, 0)),
+                    ('A 40 / B 40 / C 20', (.4, .4, .2)), ('A 30 / B 40 / C 30', (.3, .4, .3))):
+        print(lab, '| 3곳', f2(sim3(mx)), '| 2곳', f2(sim3(mx, N=2)), '| 3곳 스트레스', f2(sim3(mx, **S)), '| 2곳 스트레스', f2(sim3(mx, N=2, **S)))
+    print('기본선 민감도: 컨설턴트 최소 1명', f2(sim3((.5, .5, 0), cmin=1)), '| 영업 150', f2(sim3((.5, .5, 0), sales=150)),
+          '| 정가 280', f2(sim3((.5, .5, 0), price=280)), '| 매달 1.5곳', f2(sim3((.5, .5, 0), N=1.5)))
