@@ -1,0 +1,78 @@
+# 항아리(HANGARI) BM·재무 독립 계산(BM 개발, 2026-12-16). 상품기획팀 round6_hangari.py와 따로 짰다(입력·루프 모두).
+# 단위 만 원/월, 부가세 별도. 판정 규칙은 통일 기준 v3(baseline-assumptions.md 6장): 사내 인력 포함 지속 월 흑자, 착수 후,
+# 첫해 해지 3.5%·이후 2%, 영업 150/곳, 관리 묶음 660, 대손 1%, 실질 기준, 15년.
+# white님 답(2026-12-16): 항아리는 우리가 팔 상품, 개발 완료, 요금은 사이트 기준, 서버는 고객마다 AWS Lightsail.
+import sys, os; H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(H, '..', 'product'))
+from target import DEV, UX, PM, STAGE, ym
+MGMT = 660; BAD = .01; DAY = 37      # 컨설턴트·개발 사내 일 원가(기술운영팀 G3 값)
+FIX_S1 = STAGE[1][1]                                             # Stage 1 조직 3,473.5 = 개발 2.0 + UIX 1.0 + PM + 기타 797.5
+TECH_FIX = 600    # 기술운영팀 hangari-infra-ops.md 6장 초안 2: 운영·보안 0.5명 388 + 도구 70 + 외부 점검 42 + 당직 수당 100 (ISMS 없음)
+FIX = FIX_S1 + MGMT + TECH_FIX                                  # + 관리 묶음 + 기술운영 고정
+BASE = dict(
+    fee=200,          # 기본료(12개월 특가, 사이트). 정가 280
+    seat=0,           # 초과 사용자 매출. 기본 0: 제조·건설 30~99인은 사무직이 50명 미만인 곳이 대부분 [가정]. 민감도 10
+    ai_cost=20,       # 포함 AI 30만 원어치 중 평균 2/3 사용 [가정], 스트레스 30
+    ai_over=0,        # 초과 AI 매출(실사용 +15%)의 공헌. 기본 0
+    infra=11.8,       # Lightsail 서울 4GB 3대 + 객체 저장(기술운영팀 6장, 공식 가격 파일 신뢰 5, 사양은 가정). 범위 6.5~41.2
+    ops=29.1,         # 1곳 월 운영(기술운영팀 초안 2: 자동화 + 커스텀 고객 30% 27.6 + 도구 1 + 문자·도메인 0.5). 범위 16.5(같은 버전)~37.8(커스텀 50%)
+    support=12,       # 고객 지원(v3)
+    onb=119,          # 서버 개설 19(자동화, 수작업 74, 기술운영팀) + 조직도·권한·관리자 설정 100(v3 도입). 구축비 0원이라 우리 부담
+    exit=28,          # 해지 1곳 반출·파기(자동화 28, 수작업 56, 기술운영팀)
+    sales=150,        # 별도 영업(제21조 분리, v3)
+    attach=.20,       # 정착 컨설팅 부착률 [가정, 근거 없음], 범위 0~50%
+    cons_p=2800, cons_days=30,   # 12주 × 주 2.5일 [가정]
+    custom_days=5,    # 고객 1곳 연간 맞춤 개발 일수 [가정], 범위 0~12. 맞춤 1일 80만 원(사이트)
+    custom_p=80,
+    prep=5,           # 출시 전 여러 고객사 운영 도구(개설·일괄 배포, AI 계측·초과 청구, 관리 화면) 6.5~12명·월 = 4~7개월(기술운영팀 초안 2).
+                      # 이미 있으면 0. 이 기간 고정비(사내 인력 포함)를 그대로 낸다
+    prep_once=2500,   # 출시 전 보안 점검·약관 1,800 + 격리 모의해킹 700(상품기획팀·기술운영 5장)
+    N=3, ch1=.035, ch=.02, fix=FIX)
+def unit(p):
+    rev = p['fee'] + p['seat'] + p['ai_over']
+    var = p['ai_cost'] + p['infra'] + p['ops'] + p['support'] + rev * BAD
+    cust = p['custom_days'] * (p['custom_p'] - DAY) / 12          # 맞춤 개발 월평균 공헌(대손 무시)
+    return rev, var, cust
+def sim(**kw):
+    p = dict(BASE, **kw); rev, var, cust = unit(p)
+    cons = p['attach'] * (p['cons_p'] * (1 - BAD) - p['cons_days'] * DAY)   # 신규 1곳당 정착 컨설팅 기대 공헌
+    cum = -(p['prep_once'] + p['fix'] * p['prep']); low = cum; ages = []; neg = 0; N = p['N']
+    for m in range(1, 181):
+        lost = sum(c * (p['ch1'] if k < 12 else p['ch']) for k, c in enumerate(ages))
+        ages = [N] + [c * (1 - (p['ch1'] if k < 12 else p['ch'])) for k, c in enumerate(ages)]
+        n = sum(ages); F = p['fix'] + (STAGE[2][1] - FIX_S1 if n > 200 else 0)
+        op = n * (rev - var + cust) - F - N * (p['onb'] + p['sales']) + N * cons - lost * p['exit']
+        cum += op; low = min(low, cum)
+        if op < 0: neg = m
+    be = neg + 1 + p['prep'] if neg < 180 else None
+    return be, round(-low / 1e4, 1), round(n), round(op), rev
+def f(r): return f"{ym(r[0]) if r[0] else '15년 안에 없음'} / {r[1]}억 / 15년 뒤 {r[2]}곳·월 {r[3]:,}"
+OK = lambda r: r[0] is not None and r[0] <= 84 and r[1] <= 20
+def mix(**kw):
+    """15년째 해(정상상태 근사) 연 매출 구성: 구독, 맞춤, 정착 컨설팅(교육 포함)."""
+    p = dict(BASE, **kw); rev, _, _ = unit(p); N = p['N']; ages = []
+    for m in range(180): ages = [N] + [c * (1 - (p['ch1'] if k < 12 else p['ch'])) for k, c in enumerate(ages)]
+    n = sum(ages); sub = n * rev * 12; cus = n * p['custom_days'] * p['custom_p']; con = N * 12 * p['attach'] * p['cons_p']
+    t = sub + cus + con; return round(n), {k: f"{v/1e4:.1f}억({v/t:.0%})" for k, v in (('구독', sub), ('맞춤', cus), ('정착 컨설팅', con))}
+if __name__ == '__main__':
+    rev, var, cust = unit(BASE)
+    print(f'월 고정 {FIX:,.0f} | 1곳 월 매출 {rev} 변동 {var:.1f} 공헌 {rev-var:.1f}(매출총이익률 {(rev-var)/rev:.0%}) + 맞춤 {cust:.1f}',
+          f'| 신규 1곳 정착 컨설팅 기대 공헌 {BASE["attach"]*(BASE["cons_p"]*.99-BASE["cons_days"]*DAY):.0f}',
+          f'| 손익분기 유지 고객 ≈ {FIX/(rev-var+cust):.0f}곳')
+    sc = {'기본': {}, '스트레스(이후 해지 3%, AI 30, 운영 자동화 없음 + 커스텀 50%)': dict(ch=.03, ai_cost=30, ops=37.8+28-9),
+          '보수(스트레스 + 매달 2곳, 컨설팅 0, 맞춤 0)': dict(ch=.03, ai_cost=30, ops=37.8+28-9, N=2, attach=0, custom_days=0)}
+    for k, kw in sc.items(): r = sim(**kw); print(k, '|', f(r), '| 판정 기준', '통과' if OK(r) else '미달')
+    print('\n매달 신규'); [print(' ', N, f(sim(N=N))) for N in (1, 1.5, 2, 2.5, 3, 4)]
+    print('\n민감도(기본에서 하나씩)')
+    for lab, kw in [('정가 280', dict(fee=280)), ('기본료 150', dict(fee=150)), ('초과 사용자 +10', dict(seat=10)),
+                    ('컨설팅 0%', dict(attach=0)), ('컨설팅 50%', dict(attach=.5)), ('맞춤 0일', dict(custom_days=0)), ('맞춤 12일', dict(custom_days=12)),
+                    ('Lightsail 6.5', dict(infra=6.5)), ('Lightsail 41.2', dict(infra=41.2)), ('운영 같은 버전 16.5', dict(ops=16.5)), ('운영 커스텀 50% 37.8', dict(ops=37.8)), ('운영 도구 없이 출시(준비 0, 운영 +24, 개설 74·해지 56)', dict(prep=0, ops=29.1+24, onb=174, exit=56)),
+                    ('AI 30', dict(ai_cost=30)), ('도입 350(무료 체험 손실 포함 근사)', dict(onb=350)), ('영업 200', dict(sales=200)),
+                    ('첫해 해지 2%', dict(ch1=.02)), ('첫해 해지 5%', dict(ch1=.05)), ('이후 해지 3%', dict(ch=.03)),
+                    ('출시 준비 0(이미 있음)', dict(prep=0)), ('출시 준비 4개월', dict(prep=4)), ('출시 준비 7개월', dict(prep=7)), ('운영·보안 +0.5명', dict(fix=FIX + .5 * DEV))]:
+        print(f'  {lab}: {f(sim(**kw))}')
+    print('  기본료 120:', f(sim(fee=120)), '| 140:', f(sim(fee=140)))
+    print('\n7년 안 + 최대 적자 20억 이하 기본료 문턱')
+    for N in (3, 2, 1.5):
+        for kw in ({}, dict(attach=0, custom_days=0)):
+            x = next((fee for fee in range(50, 400) if OK(sim(fee=fee, N=N, **kw))), None); print(f'  매달 {N}곳{" (컨설팅·맞춤 0)" if kw else ""}: {x}만 원')
+    print('\n매출 구성(15년째 해)', mix(), '| 컨설팅 30%·맞춤 12일', mix(attach=.3, custom_days=12))
