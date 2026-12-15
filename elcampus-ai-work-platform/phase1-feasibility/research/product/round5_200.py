@@ -45,7 +45,7 @@ def need_price(target, **kw):
         if r['be'] and r['be'] <= target: return p
 
 if __name__ == '__main__':
-    print('## 업무 AI 관리형 정액안(P200), 월 200만 원 | 시나리오 | 지속 월 흑자(착수 후) / 최대 누적 적자 / 15년 뒤 고객·월 영업이익')
+    print('## [이력: 초안 7, 매니저 10곳·안전 증원 없음] 업무 AI 관리형 정액안(P200), 월 200만 원 | 시나리오 | 지속 월 흑자(착수 후) / 최대 누적 적자 / 15년 뒤 고객·월 영업이익')
     for s, kw in SCN.items(): print(s, '|', f(sim(**kw)))
     print('\n## 산정 폭(T2 플랫폼 비용 낮음·높음, 기본 시나리오)')
     for c in ('낮음', '높음'): print(c, '|', f(sim(plan=M.plan_G(c, True))))
