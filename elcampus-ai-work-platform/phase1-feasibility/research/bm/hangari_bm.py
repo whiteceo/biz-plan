@@ -67,7 +67,7 @@ if __name__ == '__main__':
     for lab, kw in [('정가 280', dict(fee=280)), ('기본료 150', dict(fee=150)), ('초과 사용자 +10', dict(seat=10)),
                     ('컨설팅 0%', dict(attach=0)), ('컨설팅 50%', dict(attach=.5)), ('맞춤 0일', dict(custom_days=0)), ('맞춤 12일', dict(custom_days=12)),
                     ('Lightsail 6.5', dict(infra=6.5)), ('Lightsail 41.2', dict(infra=41.2)), ('운영 같은 버전 16.5', dict(ops=16.5)), ('운영 커스텀 50% 37.8', dict(ops=37.8)), ('운영 도구 없이 출시(준비 0, 운영 +24, 개설 74·해지 56)', dict(prep=0, ops=29.1+24, onb=174, exit=56)),
-                    ('AI 30', dict(ai_cost=30)), ('도입 350(무료 체험 손실 포함 근사)', dict(onb=350)), ('영업 200', dict(sales=200)), ('SLA 보상 연 1회 25%(4.2)', dict(sla=4.2)), ('SLA 보상 연 2회 50%(16.7)', dict(sla=16.7)),
+                    ('AI 30', dict(ai_cost=30)), ('도입 350(무료 체험 손실 포함 근사)', dict(onb=350)), ('영업 200', dict(sales=200)), ('SLA 보상 연 1회 25%(4.2)', dict(sla=4.2)), ('개인정보 배상책임보험 +100(견적 전)', dict(fix=FIX + 100)), ('보험 +300', dict(fix=FIX + 300)), ('SLA 보상 연 2회 50%(16.7)', dict(sla=16.7)),
                     ('첫해 해지 2%', dict(ch1=.02)), ('첫해 해지 5%', dict(ch1=.05)), ('이후 해지 3%', dict(ch=.03)),
                     ('출시 준비 2개월', dict(prep=2)), ('출시 준비 5개월(초안 2)', dict(prep=5)), ('운영·보안 +0.5명', dict(fix=FIX + .5 * DEV))]:
         print(f'  {lab}: {f(sim(**kw))}')
