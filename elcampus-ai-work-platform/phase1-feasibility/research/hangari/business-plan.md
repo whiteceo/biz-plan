@@ -1,7 +1,7 @@
 # 항아리(HANGARI) 사업계획
 
 작성: 2026-12-16 · 상품기획팀(총괄) · 초안 2(레드팀 15차 반영)
-묶은 결과: 상품기획팀 `research/product-offer.md` 14장·`product/round6_hangari.py`(6b), BM 개발 `research/bm-development.md` 23장·`bm/hangari_bm.py`, 기술운영팀 `research/tech-ops/hangari-infra-ops.md` 초안 3, 레드팀 `reviews/redteam-product-bm.md` 16·17장, 요금 원자료 `research/hangari/pricing-source.md`. 경영전략팀 `research/hangari-contract-sla.md`(계약·SLA). 시장·경쟁(시장조사팀)은 결과를 기다리고 있다. 해당 칸에는 [대기]라고 적었다.
+묶은 결과: 상품기획팀 `research/product-offer.md` 14장·`product/round6_hangari.py`(6b), BM 개발 `research/bm-development.md` 23장·`bm/hangari_bm.py`, 기술운영팀 `research/tech-ops/hangari-infra-ops.md` 초안 4, 레드팀 `reviews/redteam-product-bm.md` 16~18장, 요금 원자료 `research/hangari/pricing-source.md`. 경영전략팀 `research/hangari-contract-sla.md`(계약·SLA). 시장·경쟁(시장조사팀)은 결과를 기다리고 있다. 해당 칸에는 [대기]라고 적었다.
 표기: 모든 금액은 부가세 별도, 단위는 만 원이다. [사실]은 출처가 있는 값, [가정]은 비교 기준을 붙인 값, [대기]는 다른 팀의 결과를 기다리는 값이다. 신뢰 수준은 5(법령·공식)부터 1(출처 불명)까지 적는다.
 
 최상위 질문: **항아리를 사업으로 할 만한가.** 이 문서는 사업계획의 순서(고객 문제 → 시장 → 가치 제안 → BM → 시장 적합성 → 재무 → 조직·실행 → 리스크)대로 한 번 돌고, 판정과 검증 순서로 끝난다.
